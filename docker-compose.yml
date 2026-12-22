@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: digitwin
+      POSTGRES_USER: digitwin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./01-db-and-scheduler/db/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U digitwin -d digitwin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  egress-proxy:
+    build:
+      context: ./02-manus-worker
+      dockerfile: Dockerfile.egress
+    environment:
+      EGRESS_PROXY_TOKEN: ${EGRESS_PROXY_TOKEN:?set EGRESS_PROXY_TOKEN}
+      ALLOW_PRIVATE_URLS: ${ALLOW_PRIVATE_URLS:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    networks:
+      - internal
+      - egress
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
+  worker:
+    build:
+      context: ./02-manus-worker
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      egress-proxy:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://digitwin:${POSTGRES_PASSWORD:-change-me}@postgres:5432/digitwin
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ chars)}
+      JWT_ISSUER: ${JWT_ISSUER:-digitwin}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-digitwin-clients}
+      MANUS_WORKER_TOKEN: ${MANUS_WORKER_TOKEN:?set MANUS_WORKER_TOKEN}
+      EGRESS_PROXY_URL: http://egress-proxy:8088
+      EGRESS_PROXY_TOKEN: ${EGRESS_PROXY_TOKEN:?set EGRESS_PROXY_TOKEN}
+      DRY_RUN_CONNECTORS: ${DRY_RUN_CONNECTORS:-true}
+      STALE_TASK_TIMEOUT_MINUTES: ${STALE_TASK_TIMEOUT_MINUTES:-15}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8080:8080"
+    networks:
+      - internal
+      - frontend
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+    internal: true
+  frontend:
+  egress:

@@ -1,0 +1,6 @@
+name = "digitwin-radar-cron"
+main = "cloudflare-cron.ts"
+compatibility_date = "2024-06-01"
+
+[triggers]
+crons = ["*/5 * * * *"]

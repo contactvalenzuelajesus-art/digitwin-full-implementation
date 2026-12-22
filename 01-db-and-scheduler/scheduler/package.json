@@ -1,0 +1,8 @@
+{
+  "name": "digitwin-radar-cron",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "tsx radar-cron.ts" },
+  "dependencies": { "tsx": "^4.19.2" }
+}

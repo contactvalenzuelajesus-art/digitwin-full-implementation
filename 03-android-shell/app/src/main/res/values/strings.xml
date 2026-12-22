@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DigiTwin</string>
+    <string name="accessibility_description">DigiTwin accessibility service starter. It does not automatically read or send messages.</string>
+</resources>
